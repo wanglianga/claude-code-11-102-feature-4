@@ -114,8 +114,15 @@ const NAV: Record<string, { to: string; label: string }[]> = {
   PUBLICATION_REVIEWER: [
     { to: '/publish', label: '未齐清单与发布' },
   ],
+  RECHECK_OFFICER: [
+    { to: '/recheck-work', label: '复核工作台' },
+  ],
+  RECHECKER: [
+    { to: '/recheck-work', label: '复核工作台' },
+  ],
   CANDIDATE: [
     { to: '/results', label: '我的成绩' },
+    { to: '/recheck', label: '成绩复核/查卷' },
   ],
 }
 
@@ -125,6 +132,8 @@ const ROLE_LABEL: Record<string, string> = {
   ADJUDICATOR: '裁定专家',
   PUBLICATION_REVIEWER: '发布复核员',
   CANDIDATE: '考生',
+  RECHECK_OFFICER: '查卷批准岗',
+  RECHECKER: '复核员',
 }
 
 export function AppShell({ children, active }: { children: ReactNode; active?: string }) {

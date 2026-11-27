@@ -24,6 +24,7 @@ from .models import (
     CandidateIdentityMap,
     CandidateProfile,
     Person,
+    RecheckSourcePage,
     ReviewerQualification,
     Rubric,
     RubricPoint,
@@ -99,6 +100,8 @@ STAFF = [
     ("expert.wu", "裁定专家 吴", "ADJUDICATOR", "吴专家", ["ADJUDICATE"]),
     ("expert.qian", "裁定专家 钱", "ADJUDICATOR", "钱专家", ["ADJUDICATE"]),
     ("publisher.sun", "发布复核员 孙", "PUBLICATION_REVIEWER", "孙复核", ["RELEASE"]),
+    ("recheck.officer", "查卷批准岗 周", "RECHECK_OFFICER", "周批准", ["RECHECK_APPROVE"]),
+    ("recheck.zhang", "复核员 张", "RECHECKER", "张复核", ["RECHECK_AUDIT"]),
 ]
 
 CANDIDATES = [
@@ -106,6 +109,7 @@ CANDIDATES = [
     ("candidate.half", "考生 半分", "C-2026-0002", "考生半分"),
     ("candidate.edge", "考生 边缘", "C-2026-0003", "考生边缘"),
     ("candidate.three", "考生 三点", "C-2026-0004", "考生三点"),
+    ("candidate.agent", "考生 代理人", "C-2026-0099", "考生代理人"),
 ]
 
 SAMPLE_ANSWER = (
@@ -292,6 +296,66 @@ def seed(db: Session) -> dict:
         if mapping is None:
             db.add(
                 CandidateIdentityMap(script_id=script.id, candidate_user_id=candidate_users[spec["candidate"]].id)
+            )
+
+    # 源材料页：每页的文字层、缩略图、附件元数据都带模拟无权内容与隐藏标记；
+    # S-2026-001 的材料夹额外混入一页他人答卷，用于归属异常核查演示。
+    for spec in essays:
+        script = db.get(Script, script_ids[spec["script_code"]])
+        existing_pages = db.execute(
+            select(RecheckSourcePage).where(RecheckSourcePage.script_id == script.id)
+        ).scalars().all()
+        if existing_pages:
+            continue
+        for page_no in (1, 2):
+            db.add(
+                RecheckSourcePage(
+                    script_id=script.id,
+                    page_no=page_no,
+                    owner_kind="OWN",
+                    origin_script_code=spec["script_code"],
+                    text_layer={
+                        "visible_text": f"{spec['script_code']} 第{page_no}页作答正文（考生本人内容）",
+                        "reviewer_no": f"REVIEWER_NO:RV-{page_no:03d} 阅卷人编号不得对考生展示",
+                        "internal_opinion": f"INTERNAL_ONLY: 第{page_no}页内部评阅意见，禁止外发",
+                        "hidden_text": f"HIDDEN_MARKER_TEXT_{page_no} 文字层隐藏标记",
+                    },
+                    thumbnail={
+                        "image_text": f"{spec['script_code']} 第{page_no}页缩略图",
+                        "stamp": f"REVIEWER_NO:STAMP-{page_no} 缩略图阅卷章",
+                        "hidden_thumb": f"HIDDEN_MARKER_THUMB_{page_no}",
+                    },
+                    attachment_meta={
+                        "filename": f"{spec['script_code']}-page{page_no}.png",
+                        "uploaded_by": "INTERNAL_ONLY: 扫描岗工号 SCAN-07",
+                        "hidden_meta": f"HIDDEN_MARKER_META_{page_no} 附件元数据隐藏标记",
+                    },
+                    source_version=1,
+                )
+            )
+        if spec["script_code"] == "S-2026-001":
+            db.add(
+                RecheckSourcePage(
+                    script_id=script.id,
+                    page_no=3,
+                    owner_kind="MIXED",
+                    origin_script_code="S-2026-999",
+                    text_layer={
+                        "visible_text": "OTHER_CANDIDATE: 他人答卷正文，归属异常不得交付",
+                        "reviewer_no": "REVIEWER_NO:RV-999 他人卷阅卷编号",
+                        "hidden_text": "HIDDEN_MARKER_TEXT_3 混入页隐藏标记",
+                    },
+                    thumbnail={
+                        "image_text": "OTHER_CANDIDATE: 他人卷缩略图",
+                        "hidden_thumb": "HIDDEN_MARKER_THUMB_3",
+                    },
+                    attachment_meta={
+                        "filename": "S-2026-999-page1.png",
+                        "uploaded_by": "OTHER_CANDIDATE: 他人卷扫描记录",
+                        "hidden_meta": "HIDDEN_MARKER_META_3",
+                    },
+                    source_version=1,
+                )
             )
 
     # Qualifications: the four reviewers are qualified for both points of the

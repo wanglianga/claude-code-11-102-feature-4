@@ -40,6 +40,7 @@ def ensure_schemas(retries: int = 20, delay_seconds: float = 1.0) -> None:
             with engine.begin() as conn:
                 conn.execute(text("CREATE SCHEMA IF NOT EXISTS identity"))
                 conn.execute(text("CREATE SCHEMA IF NOT EXISTS review"))
+                conn.execute(text("CREATE SCHEMA IF NOT EXISTS recheck"))
             return
         except Exception as exc:  # pragma: no cover - depends on infra availability
             last_error = exc

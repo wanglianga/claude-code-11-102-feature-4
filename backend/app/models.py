@@ -403,3 +403,296 @@ class AuditLog(Base):
     entity_id: Mapped[int | None] = mapped_column(Integer)
     detail: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# ---------------------------------------------------------------------------
+# recheck schema — 成绩复核 / 受控查卷
+#
+# 设计要点：
+# * 源材料页（source_pages）保留完整原件（含阅卷人编号、内部意见、隐藏标记、
+#   混入他人页），永远不直接送往浏览器；考生只能拿到脱敏后的派生件。
+# * 派生件按“申请允许页集 + 遮蔽规则版本 + 源版本”生成，规则/源更新后旧件
+#   立即 STALE，授权撤回则 REVOKED，两者都拒绝新请求；已完成的交付记录保留。
+# * 在线会话逐页取页，每次返回前重新核对当前授权、会话状态与派生件状态。
+# ---------------------------------------------------------------------------
+class RecheckSourcePage(Base):
+    """答卷材料夹中的源页面（含无权内容与隐藏标记的模拟原件）。"""
+
+    __tablename__ = "source_pages"
+    __table_args__ = (
+        UniqueConstraint("script_id", "page_no", name="uq_source_page_no"),
+        {"schema": "recheck"},
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    script_id: Mapped[int] = mapped_column(ForeignKey("review.scripts.id"), nullable=False)
+    page_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    owner_kind: Mapped[str] = mapped_column(String(10), nullable=False)  # OWN / MIXED
+    origin_script_code: Mapped[str] = mapped_column(String(60), nullable=False)
+    # 三个层次各自携带模拟的无权内容与隐藏标记，脱敏时逐层清除
+    text_layer: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    thumbnail: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    attachment_meta: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    source_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RecheckApplication(Base):
+    __tablename__ = "recheck_applications"
+    __table_args__ = (
+        Index(
+            "uq_recheck_app_active_script",
+            "script_id",
+            unique=True,
+            postgresql_where=text("status IN ('DRAFT', 'SUBMITTED', 'APPROVED')"),
+        ),
+        {"schema": "recheck"},
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    candidate_user_id: Mapped[int] = mapped_column(ForeignKey("identity.users.id"), nullable=False)
+    script_id: Mapped[int] = mapped_column(ForeignKey("review.scripts.id"), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="DRAFT")
+    reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # 批准时冻结的允许页集；之后任何入口都只能取这些页
+    approved_page_nos: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    rule_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    approved_by: Mapped[int | None] = mapped_column(ForeignKey("identity.users.id"))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reject_reason: Mapped[str | None] = mapped_column(String(500))
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    withdraw_reason: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class RecheckIssue(Base):
+    """逐项争点：漏评 / 加总错误 / 材料归属，issue_key 防重复申请。"""
+
+    __tablename__ = "recheck_issues"
+    __table_args__ = (
+        UniqueConstraint("application_id", "issue_key", name="uq_recheck_issue_key"),
+        {"schema": "recheck"},
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("recheck.recheck_applications.id"), nullable=False)
+    issue_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    issue_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    page_no: Mapped[int | None] = mapped_column(Integer)
+    point_key: Mapped[str | None] = mapped_column(String(20))
+    detail: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="RAISED")
+    raised_by: Mapped[int] = mapped_column(ForeignKey("identity.users.id"), nullable=False)
+    raised_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # 补充异议/补交证据追加在同一争点上，不新开重复争点
+    supplements: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    reviewer_user_id: Mapped[int | None] = mapped_column(ForeignKey("identity.users.id"))
+    review_note: Mapped[str | None] = mapped_column(Text)
+    evidence_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    evidence_note: Mapped[str | None] = mapped_column(String(500))
+    boundary_note: Mapped[str | None] = mapped_column(Text)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reply_id: Mapped[int | None] = mapped_column(ForeignKey("recheck.recheck_replies.id"))
+
+
+class RecheckMaterialPage(Base):
+    """申请维度的材料准备台账：本人页待脱敏，混入页直接隔离核查。"""
+
+    __tablename__ = "recheck_material_pages"
+    __table_args__ = (
+        UniqueConstraint("application_id", "page_no", name="uq_recheck_material_page"),
+        {"schema": "recheck"},
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("recheck.recheck_applications.id"), nullable=False)
+    source_page_id: Mapped[int] = mapped_column(ForeignKey("recheck.source_pages.id"), nullable=False)
+    page_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    owner_kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="PENDING")
+    quarantine_reason: Mapped[str | None] = mapped_column(String(500))
+    prepared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SanitizedDerivative(Base):
+    """脱敏派生件：静态下载与在线会话共用同一份按需生成产物。"""
+
+    __tablename__ = "sanitized_derivatives"
+    __table_args__ = (
+        Index(
+            "uq_derivative_active_page",
+            "application_id",
+            "page_no",
+            unique=True,
+            postgresql_where=text("status = 'ACTIVE'"),
+        ),
+        {"schema": "recheck"},
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("recheck.recheck_applications.id"), nullable=False)
+    material_page_id: Mapped[int] = mapped_column(ForeignKey("recheck.recheck_material_pages.id"), nullable=False)
+    page_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    rule_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    source_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(80), nullable=False)
+    payload: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    removed_markers: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    generation_cost: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="ACTIVE")
+    generated_by: Mapped[int | None] = mapped_column(ForeignKey("identity.users.id"))
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    stale_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RecheckDelivery(Base):
+    """已交付记录：下载/在线取页都留痕，撤回不抹除已交付事实。"""
+
+    __tablename__ = "recheck_deliveries"
+    __table_args__ = ({"schema": "recheck"},)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("recheck.recheck_applications.id"), nullable=False)
+    channel: Mapped[str] = mapped_column(String(20), nullable=False)
+    page_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    derivative_id: Mapped[int | None] = mapped_column(ForeignKey("recheck.sanitized_derivatives.id"))
+    session_id: Mapped[int | None] = mapped_column(ForeignKey("recheck.recheck_sessions.id"))
+    actor_user_id: Mapped[int] = mapped_column(ForeignKey("identity.users.id"), nullable=False)
+    content_hash: Mapped[str | None] = mapped_column(String(80))
+    rule_version: Mapped[int | None] = mapped_column(Integer)
+    source_version: Mapped[int | None] = mapped_column(Integer)
+    detail: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RecheckProxyGrant(Base):
+    """代理人授权：到期或撤销后不得再取材料。"""
+
+    __tablename__ = "recheck_proxy_grants"
+    __table_args__ = (
+        Index(
+            "uq_proxy_active_app",
+            "application_id",
+            unique=True,
+            postgresql_where=text("revoked_at IS NULL"),
+        ),
+        {"schema": "recheck"},
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("recheck.recheck_applications.id"), nullable=False)
+    agent_user_id: Mapped[int] = mapped_column(ForeignKey("identity.users.id"), nullable=False)
+    granted_by: Mapped[int] = mapped_column(ForeignKey("identity.users.id"), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoke_reason: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RecheckSession(Base):
+    """受控在线查卷会话：预约、身份复验、断线恢复与到期关闭。"""
+
+    __tablename__ = "recheck_sessions"
+    __table_args__ = (
+        Index(
+            "uq_recheck_session_open",
+            "application_id",
+            unique=True,
+            postgresql_where=text("status IN ('SCHEDULED', 'ACTIVE')"),
+        ),
+        {"schema": "recheck"},
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("recheck.recheck_applications.id"), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="SCHEDULED")
+    scheduled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    resume_token: Mapped[str | None] = mapped_column(String(80))
+    identity_reverified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_activity_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    close_reason: Mapped[str | None] = mapped_column(String(300))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[int] = mapped_column(ForeignKey("identity.users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RecheckSessionView(Base):
+    """会话内逐页查看/逐项指出问题的轨迹；终态会话不可再写入。"""
+
+    __tablename__ = "recheck_session_views"
+    __table_args__ = ({"schema": "recheck"},)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("recheck.recheck_sessions.id"), nullable=False)
+    application_id: Mapped[int] = mapped_column(ForeignKey("recheck.recheck_applications.id"), nullable=False)
+    page_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    action: Mapped[str] = mapped_column(String(20), nullable=False)
+    issue_id: Mapped[int | None] = mapped_column(ForeignKey("recheck.recheck_issues.id"))
+    actor_user_id: Mapped[int] = mapped_column(ForeignKey("identity.users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RecheckReply(Base):
+    """正式答复版本：发出后不可改，只可追加新版本。"""
+
+    __tablename__ = "recheck_replies"
+    __table_args__ = (
+        UniqueConstraint("application_id", "version_no", name="uq_recheck_reply_version"),
+        {"schema": "recheck"},
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("recheck.recheck_applications.id"), nullable=False)
+    version_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="DRAFT")
+    body: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    issued_by: Mapped[int | None] = mapped_column(ForeignKey("identity.users.id"))
+    issued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RecheckErratum(Base):
+    """静态材料发布后确认差错：增加勘误并通知已取件者，旧副本不消失。"""
+
+    __tablename__ = "recheck_errata"
+    __table_args__ = ({"schema": "recheck"},)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("recheck.recheck_applications.id"), nullable=False)
+    page_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    old_source_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    new_source_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="PENDING")
+    notified_delivery_ids: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    created_by: Mapped[int] = mapped_column(ForeignKey("identity.users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ScoreCorrection(Base):
+    """成绩更正：复核员只能发起，批准后才生效；模拟件禁止进入正式成绩。"""
+
+    __tablename__ = "score_corrections"
+    __table_args__ = ({"schema": "recheck"},)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("recheck.recheck_applications.id"), nullable=False)
+    issue_id: Mapped[int] = mapped_column(ForeignKey("recheck.recheck_issues.id"), nullable=False)
+    point_key: Mapped[str | None] = mapped_column(String(20))
+    old_score: Mapped[str | None] = mapped_column(String(60))
+    new_score: Mapped[str | None] = mapped_column(String(60))
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    is_simulation: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="PENDING")
+    requested_by: Mapped[int] = mapped_column(ForeignKey("identity.users.id"), nullable=False)
+    approved_by: Mapped[int | None] = mapped_column(ForeignKey("identity.users.id"))
+    approval_note: Mapped[str | None] = mapped_column(String(500))
+    new_publication_id: Mapped[int | None] = mapped_column(ForeignKey("review.publications.id"))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

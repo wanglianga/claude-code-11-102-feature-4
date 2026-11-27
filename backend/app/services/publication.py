@@ -278,6 +278,7 @@ def candidate_results(db: Session, actor: User) -> list[dict]:
             continue
         out.append(
             {
+                "script_id": script.id,
                 "script_ref": f"答卷 {script.script_code}",
                 "published_score": pub.published_score,
                 "explanation": pub.explanation,

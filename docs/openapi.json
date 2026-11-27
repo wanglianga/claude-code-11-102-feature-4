@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "盲评协作平台 API",
-    "description": "供派发员、评阅人、裁定专家与发布复核员使用的盲评协作平台。\n\n**核心规则**\n- 每份答卷的每个评分点独立双评；双评提交前双方互不可见分数与意见。\n- 两个有效独立评分差值 ≤ 阈值取精确均值；超过阈值由未参与该点评阅的第三人裁定，裁定须在该点范围内并写明理由。\n- 未齐双评或未结裁定不得发布；缺评分不按 0 补足。\n- 发布精度为整数分：先累加各点精确得分，再对非负总分做一次十进制四舍五入（小数部分 <0.5 舍、≥0.5 进 1）。\n- 原始评阅意见与精确分保留，不被最终总分覆盖；考生仅可查询本人已批准成绩与解释。\n\n演示账号见 `GET /api/meta/accounts`（口令 Passw0rd!，仅隔离开发环境）。",
+    "description": "供派发员、评阅人、裁定专家与发布复核员使用的盲评协作平台。考生身份与答题内容分开保管；双评提交前双方互不可见；每点取得两个有效独立评分后按差值阈值决定取均值或转第三人裁定；发布时先累加各点精确得分，再对非负总分做一次四舍五入。",
     "version": "1.0.0"
   },
   "paths": {
@@ -1593,6 +1593,1353 @@
           }
         ]
       }
+    },
+    "/api/recheck/applications": {
+      "get": {
+        "tags": [
+          "复核工作台"
+        ],
+        "summary": "List Applications",
+        "operationId": "list_applications_api_recheck_applications_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response List Applications Api Recheck Applications Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/recheck/applications/{application_id}": {
+      "get": {
+        "tags": [
+          "复核工作台"
+        ],
+        "summary": "Application Detail",
+        "operationId": "application_detail_api_recheck_applications__application_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Application Detail Api Recheck Applications  Application Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recheck/applications/{application_id}/approve": {
+      "post": {
+        "tags": [
+          "复核工作台"
+        ],
+        "summary": "Approve",
+        "operationId": "approve_api_recheck_applications__application_id__approve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Approve Api Recheck Applications  Application Id  Approve Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recheck/applications/{application_id}/reject": {
+      "post": {
+        "tags": [
+          "复核工作台"
+        ],
+        "summary": "Reject",
+        "operationId": "reject_api_recheck_applications__application_id__reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectApplicationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Reject Api Recheck Applications  Application Id  Reject Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recheck/material-pages/{material_page_id}/resolve-anomaly": {
+      "post": {
+        "tags": [
+          "复核工作台"
+        ],
+        "summary": "Resolve Anomaly",
+        "operationId": "resolve_anomaly_api_recheck_material_pages__material_page_id__resolve_anomaly_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "material_page_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Material Page Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnomalyResolveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Resolve Anomaly Api Recheck Material Pages  Material Page Id  Resolve Anomaly Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recheck/applications/{application_id}/rule-version": {
+      "post": {
+        "tags": [
+          "复核工作台"
+        ],
+        "summary": "Bump Rule Version",
+        "operationId": "bump_rule_version_api_recheck_applications__application_id__rule_version_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleVersionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Bump Rule Version Api Recheck Applications  Application Id  Rule Version Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recheck/applications/{application_id}/proxy-grant": {
+      "post": {
+        "tags": [
+          "复核工作台"
+        ],
+        "summary": "Grant Proxy",
+        "operationId": "grant_proxy_api_recheck_applications__application_id__proxy_grant_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProxyGrantRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Grant Proxy Api Recheck Applications  Application Id  Proxy Grant Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recheck/proxy-grants/{grant_id}/revoke": {
+      "post": {
+        "tags": [
+          "复核工作台"
+        ],
+        "summary": "Revoke Proxy",
+        "operationId": "revoke_proxy_api_recheck_proxy_grants__grant_id__revoke_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "grant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Grant Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Revoke Proxy Api Recheck Proxy Grants  Grant Id  Revoke Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recheck/applications/{application_id}/errata": {
+      "post": {
+        "tags": [
+          "复核工作台"
+        ],
+        "summary": "Create Erratum",
+        "operationId": "create_erratum_api_recheck_applications__application_id__errata_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErratumRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Create Erratum Api Recheck Applications  Application Id  Errata Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recheck/errata/{erratum_id}/notify": {
+      "post": {
+        "tags": [
+          "复核工作台"
+        ],
+        "summary": "Notify Erratum",
+        "operationId": "notify_erratum_api_recheck_errata__erratum_id__notify_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "erratum_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Erratum Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Notify Erratum Api Recheck Errata  Erratum Id  Notify Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recheck/corrections/{correction_id}/decision": {
+      "post": {
+        "tags": [
+          "复核工作台"
+        ],
+        "summary": "Decide Correction",
+        "operationId": "decide_correction_api_recheck_corrections__correction_id__decision_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "correction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Correction Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectionApprovalRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Decide Correction Api Recheck Corrections  Correction Id  Decision Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recheck/applications/{application_id}/issues/{issue_id}/review": {
+      "post": {
+        "tags": [
+          "复核工作台"
+        ],
+        "summary": "Review Issue",
+        "operationId": "review_issue_api_recheck_applications__application_id__issues__issue_id__review_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Application Id"
+            }
+          },
+          {
+            "name": "issue_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Issue Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Review Issue Api Recheck Applications  Application Id  Issues  Issue Id  Review Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recheck/applications/{application_id}/issues/{issue_id}/correction": {
+      "post": {
+        "tags": [
+          "复核工作台"
+        ],
+        "summary": "Request Correction",
+        "operationId": "request_correction_api_recheck_applications__application_id__issues__issue_id__correction_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Application Id"
+            }
+          },
+          {
+            "name": "issue_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Issue Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Request Correction Api Recheck Applications  Application Id  Issues  Issue Id  Correction Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recheck/applications/{application_id}/replies": {
+      "post": {
+        "tags": [
+          "复核工作台"
+        ],
+        "summary": "Issue Reply",
+        "operationId": "issue_reply_api_recheck_applications__application_id__replies_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueReplyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Issue Reply Api Recheck Applications  Application Id  Replies Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/candidate/recheck/todo": {
+      "get": {
+        "tags": [
+          "考生成绩复核"
+        ],
+        "summary": "Todo",
+        "operationId": "todo_api_candidate_recheck_todo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Todo Api Candidate Recheck Todo Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/candidate/recheck/applications": {
+      "get": {
+        "tags": [
+          "考生成绩复核"
+        ],
+        "summary": "My Applications",
+        "operationId": "my_applications_api_candidate_recheck_applications_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response My Applications Api Candidate Recheck Applications Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "考生成绩复核"
+        ],
+        "summary": "Create Application",
+        "operationId": "create_application_api_candidate_recheck_applications_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecheckApplicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Application Api Candidate Recheck Applications Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/candidate/recheck/applications/{application_id}/supplement": {
+      "post": {
+        "tags": [
+          "考生成绩复核"
+        ],
+        "summary": "Supplement",
+        "operationId": "supplement_api_candidate_recheck_applications__application_id__supplement_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplementRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Supplement Api Candidate Recheck Applications  Application Id  Supplement Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/candidate/recheck/applications/{application_id}/withdraw": {
+      "post": {
+        "tags": [
+          "考生成绩复核"
+        ],
+        "summary": "Withdraw",
+        "operationId": "withdraw_api_candidate_recheck_applications__application_id__withdraw_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Withdraw Api Candidate Recheck Applications  Application Id  Withdraw Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/candidate/recheck/applications/{application_id}/materials/{page_no}": {
+      "get": {
+        "tags": [
+          "考生成绩复核"
+        ],
+        "summary": "Download Material",
+        "operationId": "download_material_api_candidate_recheck_applications__application_id__materials__page_no__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Application Id"
+            }
+          },
+          {
+            "name": "page_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Page No"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Download Material Api Candidate Recheck Applications  Application Id  Materials  Page No  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/candidate/recheck/applications/{application_id}/sessions": {
+      "post": {
+        "tags": [
+          "考生成绩复核"
+        ],
+        "summary": "Schedule Session",
+        "operationId": "schedule_session_api_candidate_recheck_applications__application_id__sessions_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleSessionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Schedule Session Api Candidate Recheck Applications  Application Id  Sessions Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/candidate/recheck/sessions/{session_id}/start": {
+      "post": {
+        "tags": [
+          "考生成绩复核"
+        ],
+        "summary": "Start Session",
+        "operationId": "start_session_api_candidate_recheck_sessions__session_id__start_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Start Session Api Candidate Recheck Sessions  Session Id  Start Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/candidate/recheck/sessions/{session_id}/pages/{page_no}": {
+      "get": {
+        "tags": [
+          "考生成绩复核"
+        ],
+        "summary": "Open Page",
+        "operationId": "open_page_api_candidate_recheck_sessions__session_id__pages__page_no__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "page_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Page No"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Open Page Api Candidate Recheck Sessions  Session Id  Pages  Page No  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/candidate/recheck/sessions/{session_id}/mark-issue": {
+      "post": {
+        "tags": [
+          "考生成绩复核"
+        ],
+        "summary": "Mark Issue",
+        "operationId": "mark_issue_api_candidate_recheck_sessions__session_id__mark_issue_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkIssueRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Mark Issue Api Candidate Recheck Sessions  Session Id  Mark Issue Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/candidate/recheck/sessions/{session_id}/close": {
+      "post": {
+        "tags": [
+          "考生成绩复核"
+        ],
+        "summary": "Close Session",
+        "operationId": "close_session_api_candidate_recheck_sessions__session_id__close_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Close Session Api Candidate Recheck Sessions  Session Id  Close Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1623,6 +2970,21 @@
           "reason"
         ],
         "title": "AdjudicationRequest"
+      },
+      "AnomalyResolveRequest": {
+        "properties": {
+          "result_note": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Result Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result_note"
+        ],
+        "title": "AnomalyResolveRequest"
       },
       "AssignAdjudicatorRequest": {
         "properties": {
@@ -1664,6 +3026,60 @@
           "reason"
         ],
         "title": "CancelTaskRequest"
+      },
+      "CorrectionApprovalRequest": {
+        "properties": {
+          "approve": {
+            "type": "boolean",
+            "title": "Approve"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approve",
+          "note"
+        ],
+        "title": "CorrectionApprovalRequest"
+      },
+      "CorrectionRequest": {
+        "properties": {
+          "new_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Score"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 5,
+            "title": "Reason"
+          },
+          "is_simulation": {
+            "type": "boolean",
+            "title": "Is Simulation",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "CorrectionRequest"
       },
       "DispatchRequest": {
         "properties": {
@@ -1708,6 +3124,28 @@
         ],
         "title": "DraftRequest"
       },
+      "ErratumRequest": {
+        "properties": {
+          "page_no": {
+            "type": "integer",
+            "maximum": 999.0,
+            "minimum": 1.0,
+            "title": "Page No"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 5,
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_no",
+          "description"
+        ],
+        "title": "ErratumRequest"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1720,6 +3158,74 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "IssueReplyRequest": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "maxLength": 1500,
+            "minLength": 5,
+            "title": "Summary"
+          },
+          "issue_items": {
+            "items": {
+              "$ref": "#/components/schemas/ReplyIssueItem"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Issue Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary",
+          "issue_items"
+        ],
+        "title": "IssueReplyRequest"
+      },
+      "IssueReviewRequest": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Note"
+          },
+          "boundary_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boundary Note"
+          },
+          "evidence_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "note"
+        ],
+        "title": "IssueReviewRequest"
       },
       "LoginRequest": {
         "properties": {
@@ -1742,6 +3248,45 @@
           "password"
         ],
         "title": "LoginRequest"
+      },
+      "MarkIssueRequest": {
+        "properties": {
+          "page_no": {
+            "type": "integer",
+            "maximum": 999.0,
+            "minimum": 1.0,
+            "title": "Page No"
+          },
+          "issue_id": {
+            "type": "integer",
+            "title": "Issue Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_no",
+          "issue_id"
+        ],
+        "title": "MarkIssueRequest"
+      },
+      "ProxyGrantRequest": {
+        "properties": {
+          "agent_user_id": {
+            "type": "integer",
+            "title": "Agent User Id"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "agent_user_id",
+          "expires_at"
+        ],
+        "title": "ProxyGrantRequest"
       },
       "PublishRequest": {
         "properties": {
@@ -1798,6 +3343,123 @@
         ],
         "title": "QualificationRequest"
       },
+      "RecheckApplicationRequest": {
+        "properties": {
+          "script_id": {
+            "type": "integer",
+            "title": "Script Id"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 5,
+            "title": "Reason"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/RecheckIssueInput"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Issues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "script_id",
+          "reason",
+          "issues"
+        ],
+        "title": "RecheckApplicationRequest"
+      },
+      "RecheckIssueInput": {
+        "properties": {
+          "issue_type": {
+            "type": "string",
+            "title": "Issue Type"
+          },
+          "issue_key": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Issue Key"
+          },
+          "page_no": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page No"
+          },
+          "point_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point Key"
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 5,
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "issue_type",
+          "issue_key",
+          "detail"
+        ],
+        "title": "RecheckIssueInput"
+      },
+      "RejectApplicationRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "RejectApplicationRequest"
+      },
+      "ReplyIssueItem": {
+        "properties": {
+          "issue_id": {
+            "type": "integer",
+            "title": "Issue Id"
+          },
+          "conclusion": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 2,
+            "title": "Conclusion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "issue_id",
+          "conclusion"
+        ],
+        "title": "ReplyIssueItem"
+      },
       "RevokeQualificationRequest": {
         "properties": {
           "reason": {
@@ -1812,6 +3474,42 @@
           "reason"
         ],
         "title": "RevokeQualificationRequest"
+      },
+      "RuleVersionRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "RuleVersionRequest"
+      },
+      "ScheduleSessionRequest": {
+        "properties": {
+          "scheduled_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Scheduled At"
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "maximum": 240.0,
+            "minimum": 5.0,
+            "title": "Duration Minutes",
+            "default": 30
+          }
+        },
+        "type": "object",
+        "required": [
+          "scheduled_at"
+        ],
+        "title": "ScheduleSessionRequest"
       },
       "ScoreItemInput": {
         "properties": {
@@ -1869,6 +3567,40 @@
         ],
         "title": "SubmitRequest"
       },
+      "SupplementRequest": {
+        "properties": {
+          "issue_key": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Issue Key"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 2,
+            "title": "Content"
+          },
+          "evidence_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Ref"
+          }
+        },
+        "type": "object",
+        "required": [
+          "issue_key",
+          "content"
+        ],
+        "title": "SupplementRequest"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -1901,6 +3633,21 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WithdrawRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "WithdrawRequest"
       }
     },
     "securitySchemes": {
@@ -1909,11 +3656,5 @@
         "scheme": "bearer"
       }
     }
-  },
-  "servers": [
-    {
-      "url": "/",
-      "description": "本服务"
-    }
-  ]
+  }
 }

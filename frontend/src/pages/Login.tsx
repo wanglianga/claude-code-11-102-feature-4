@@ -10,17 +10,26 @@ const HOME: Record<string, string> = {
   ADJUDICATOR: '/adjudicate',
   PUBLICATION_REVIEWER: '/publish',
   CANDIDATE: '/results',
+  RECHECK_OFFICER: '/recheck-work',
+  RECHECKER: '/recheck-work',
 }
 
 const GROUPS: { title: string; items: { username: string; role: string; label: string }[] }[] = [
   {
-    title: '派发员 / 复核 / 专家',
+    title: '派发员 / 发布 / 裁定',
     items: [
       { username: 'dispatch.li', role: 'DISPATCHER', label: '派发员 李' },
       { username: 'dispatch.zhao', role: 'DISPATCHER', label: '派发员 赵（并发争用）' },
       { username: 'publisher.sun', role: 'PUBLICATION_REVIEWER', label: '发布复核员 孙' },
       { username: 'expert.wu', role: 'ADJUDICATOR', label: '裁定专家 吴' },
       { username: 'expert.qian', role: 'ADJUDICATOR', label: '裁定专家 钱' },
+    ],
+  },
+  {
+    title: '成绩复核岗',
+    items: [
+      { username: 'recheck.officer', role: 'RECHECK_OFFICER', label: '查卷批准岗 周' },
+      { username: 'recheck.zhang', role: 'RECHECKER', label: '复核员 张' },
     ],
   },
   {
@@ -40,6 +49,7 @@ const GROUPS: { title: string; items: { username: string; role: string; label: s
       { username: 'candidate.half', role: 'CANDIDATE', label: '考生半分（C-2026-0002）' },
       { username: 'candidate.edge', role: 'CANDIDATE', label: '考生边缘（C-2026-0003）' },
       { username: 'candidate.three', role: 'CANDIDATE', label: '考生三点（C-2026-0004）' },
+      { username: 'candidate.agent', role: 'CANDIDATE', label: '代理人账号（授权到期演示）' },
     ],
   },
 ]

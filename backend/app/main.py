@@ -11,7 +11,16 @@ from fastapi.responses import JSONResponse
 from .config import get_settings
 from .db import SessionLocal, create_tables, engine
 from .errors import ApiError
-from .routers import adjudicator, auth, candidate, dispatcher, publisher, reviewer
+from .routers import (
+    adjudicator,
+    auth,
+    candidate,
+    dispatcher,
+    publisher,
+    recheck_candidate,
+    recheck_staff,
+    reviewer,
+)
 from .seed import seed
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -100,16 +109,28 @@ def demo_accounts() -> dict:
             {"username": "expert.wu", "role": "ADJUDICATOR", "label": "裁定专家 吴"},
             {"username": "expert.qian", "role": "ADJUDICATOR", "label": "裁定专家 钱"},
             {"username": "publisher.sun", "role": "PUBLICATION_REVIEWER", "label": "发布复核员 孙"},
+            {"username": "recheck.officer", "role": "RECHECK_OFFICER", "label": "查卷批准岗 周（批准/材料管控/勘误/更正批准）"},
+            {"username": "recheck.zhang", "role": "RECHECKER", "label": "复核员 张（争点核对/正式答复/更正发起）"},
         ],
         "candidates": [
             {"username": "candidate.demo", "candidate_no": "C-2026-0001"},
             {"username": "candidate.half", "candidate_no": "C-2026-0002"},
             {"username": "candidate.edge", "candidate_no": "C-2026-0003"},
             {"username": "candidate.three", "candidate_no": "C-2026-0004"},
+            {"username": "candidate.agent", "candidate_no": "C-2026-0099", "label": "考生代理人账号（演示授权到期）"},
         ],
         "note": "演示口令仅用于隔离开发环境，不作为生产配置。",
     }
 
 
-for module in (auth, dispatcher, reviewer, adjudicator, publisher, candidate):
+for module in (
+    auth,
+    dispatcher,
+    reviewer,
+    adjudicator,
+    publisher,
+    candidate,
+    recheck_staff,
+    recheck_candidate,
+):
     app.include_router(module.router)
